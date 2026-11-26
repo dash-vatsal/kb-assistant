@@ -22,3 +22,22 @@ def test_tiny_chunks_dropped():
 def test_code_block_hashes_not_headings():
     md = "# T\n\n```\n# not a heading\n```\n\nsome sufficiently long body text for the chunker to keep."
     assert len(split_sections(md)) == 1
+
+
+def test_empty_page_produces_no_chunks():
+    assert chunk_document("Doc", "") == []
+
+
+def test_huge_single_paragraph_without_breaks_still_splits():
+    body = "x" * 5000   # one paragraph, no blank-line breaks at all
+    chunks = chunk_document("Doc", "# Doc\n\n" + body, target=1000, overlap=100)
+    assert len(chunks) > 3
+    assert all(len(c.text) <= 1100 for c in chunks)
+
+
+def test_table_rows_not_treated_as_headings():
+    md = ("# T\n\n| Col A | Col B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n\n"
+          "enough trailing text to keep this section around for the test.")
+    secs = split_sections(md)
+    assert len(secs) == 1
+    assert "| Col A | Col B |" in secs[0][1] and "| 1 | 2 |" in secs[0][1]
