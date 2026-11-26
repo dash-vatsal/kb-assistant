@@ -10,3 +10,11 @@ def log_query(conn, user_id, question, hits, answer, found, latency_ms) -> int:
 def log_feedback(conn, query_id: int, rating: int, comment: str | None = None):
     conn.execute("INSERT INTO feedback (query_id, rating, comment) VALUES (%s,%s,%s)",
                  (query_id, rating, comment))
+
+
+def purge_logs(conn, days: int) -> int:
+    """Delete query_log rows (and their feedback) older than `days`. Returns rows deleted."""
+    conn.execute("""DELETE FROM feedback WHERE query_id IN
+                    (SELECT id FROM query_log WHERE ts < now() - make_interval(days => %s))""", (days,))
+    return conn.execute("DELETE FROM query_log WHERE ts < now() - make_interval(days => %s)",
+                        (days,)).rowcount
