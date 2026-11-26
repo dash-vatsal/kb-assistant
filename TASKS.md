@@ -4,43 +4,69 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
 
 ## Stage 1, week 1
 - [ ] **T-001** Write scope; pick pilot group; get data-owner and security approval  (Foundations, 2d)
+  - Blocked: human task. Needs a signed scope doc (`docs/scope_template.md`); gates connecting any real Confluence/Jira data.
 - [ ] **T-003** Local model setup: Ollama running, models pulled, smoke test passes  (Foundations, 1d)
+  - Blocked: not verified this pass (infra/manual `make check` smoke test, not code).
 - [ ] **T-004** Repo, branching, CI (lint, unit tests), dev/stage/prod environments  (Foundations, 3d)
+  - Blocked: no CI config found in the repo (no `.github/workflows/`); human/infra task.
 - [ ] **T-006** Decide log retention, data classification and who can read logs  (Foundations, 1d)
-- [ ] **T-012** Access map and default-deny guard in ingestion  (Ingestion, 2d)
+  - Blocked: human decision (retention days, who can read `query_log`), not yet documented.
+- [x] **T-012** Access map and default-deny guard in ingestion  (Ingestion, 2d)
+  - Added the spec's missing unit tests (`tests/test_permissions.py`): `groups_for()` on an unmapped container returns `[]`; `run_connector` skips an unmapped container without touching `conn` or iterating `docs`. `make test` green, `/security-review` clean.
 - [ ] **T-020** Permission model; 5 synthetic users; canary documents  (Access, 2d)
+  - Blocked: `docs/permission_model.md` line 12 still reads "reviewed by: ____ on ____" — needs an actual data-owner sign-off before this can be ticked.
 - [ ] **T-002** Collect 30 real questions from users (golden set v0)  (Foundations, 2d)
+  - Blocked on T-001 approval; needs real user questions, not synthetic data.
 
 ## Stage 1, week 2
 - [ ] **T-010** Confluence connector: pages, pagination, restrictions, structured text  (Ingestion, 3d)
+  - Blocked on T-001 approval; code exists but "Done when" requires printing real pages from an approved space.
 - [ ] **T-011** Jira connector: issues, comments, resolution, token pagination  (Ingestion, 3d)
+  - Blocked on T-001 approval; code exists but "Done when" requires a real, approved Jira project.
 - [ ] **T-013** Heading-aware chunking with unit tests  (Ingestion, 2d)
+  - Partial: added the spec's missing edge cases (empty page, single huge paragraph with no breaks, table rows not mistaken for headings) to `tests/test_chunking.py`, all green. Still blocked on "chunks reviewed on 5 real pages" (needs T-001 data).
 - [ ] **T-014** Schema, migrations, embedding and indexing pipeline  (Ingestion, 3d)
-- [ ] **T-021** ACL-filtered retrieval in SQL with integration tests  (Access, 3d)
+  - Blocked on T-001 approval; needs a real sync run against an approved space to verify zero empty `access_groups`.
+- [x] **T-021** ACL-filtered retrieval in SQL with integration tests  (Access, 3d)
+  - Verified via `make itest`: each synthetic user sees only allowed chunks, unknown user sees nothing (`tests/test_security.py`, all passing against the DB). `/security-review` clean.
 
 ## Stage 1, week 3
 - [ ] **T-015** Incremental sync: hash skip, deletions, safe-delete guard, scheduler  (Ingestion, 4d)
+  - Blocked on T-001 approval; needs a real edit/delete/permission-change cycle against an approved space.
 - [ ] **T-016** Sync status, retries with backoff, failure alerts  (Ingestion, 2d)
+  - Blocked: needs a deliberate sync failure + `ALERT_WEBHOOK_URL` configured to verify alerting; not exercised this pass.
 - [ ] **T-030** Vector and keyword search with rank fusion  (Retrieval, 3d)
-- [ ] **T-031** Reranker with safe fallback  (Retrieval, 2d)
-- [ ] **T-042** Stale and conflicting source handling  (Answering, 2d)
+  - Gap: no unit test for rank-fusion ordering exists yet, and only 3 of the required 10 queries are verified (via `test_security.py` positive controls). Needs a dedicated fusion-order unit test plus 7 more verified queries.
+- [x] **T-031** Reranker with safe fallback  (Retrieval, 2d)
+  - Added the spec's missing unit tests (`tests/test_rerank_unit.py`): bad/non-JSON model output falls back to fused order, `top_n` respected on both paths, single-hit short-circuit never calls the model. `make test` green, `/security-review` clean.
+- [x] **T-042** Stale and conflicting source handling  (Answering, 2d)
+  - Added the spec's missing integration test (`tests/test_conflict_integration.py`): the reviewer-count question prefers the newer synthetic doc ("two" reviewers) and the older doc is flagged `possibly_outdated` when also cited. `make itest` green, `/security-review` clean.
 
 ## Stage 1, week 4
 - [x] **T-040** Grounded prompt, JSON output, server-side citation validation  (Answering, 3d)
   - Citations are now derived from validated inline `[n]`/`[n, m]` markers in the answer text (ids bounded to real sources), not the model's self-reported list; invalid markers are stripped, zero valid markers means not-found; uncited-URL guard re-checked against resolved text.
 - [ ] **T-041** Not-found logic (threshold plus sufficiency) and calibration  (Answering, 3d)
+  - Gap: `suggest_threshold` unit tests pass (`tests/test_calibrate.py`), but "Done when" needs `make calibrate` run on a real golden set and a human-set final `MIN_VECTOR_SIM` — blocked on T-050.
 - [x] **T-044** Prompt-injection defenses and injection suite v1  (Answering, 3d)
   - Retrieved chunks are redacted before rerank and answering and escaped in the prompt; answers containing an image or an uncited URL/link return not-found; 4 new injection docs + traps.
 - [ ] **T-050** Golden set v1: 60 questions incl. 10 no-answer and 10 traps  (Evaluation, 4d)
+  - Blocked on T-001/T-002; needs real user questions, not synthetic data.
 - [ ] **T-051** Eval runner, LLM judge, human calibration sample  (Evaluation, 4d)
+  - Blocked on T-050; `eval/run_eval.py` exists but has no golden set to run against yet.
 - [ ] **T-032** Tune chunk size, top-k and thresholds on the golden set  (Retrieval, 4d)
+  - Blocked on T-050; tuning needs a real golden set to measure against.
 
 ## Stage 1, week 5
 - [ ] **T-060** Backend API: ask, feedback, history; validation; rate limits  (Interface, 4d)
+  - Gap: `/ask` and `/feedback` are implemented and tested (`tests/test_api.py`), but there is no `/history` endpoint in `kb/api.py` at all, despite the task title. Needs its own plan/tests/implementation pass, not just verification.
 - [ ] **T-061** Web app: ask, answer, citations, feedback, history  (Interface, 6d)
-- [ ] **T-062** Audit logging and retention job  (Interface, 3d)
+  - Blocked: "Done when" is "users complete tasks unaided" — needs a manual UX session, not automatable this pass.
+- [x] **T-062** Audit logging and retention job  (Interface, 3d)
+  - Added the spec's missing integration test (`tests/test_audit_integration.py`): one request creates one `query_log` row; `purge_logs` removes only rows past the retention cutoff (and their `feedback`), leaving recent rows intact. Extracted the retention SQL from `scripts/purge_logs.py` into a testable `kb.audit.purge_logs(conn, days)`. `make itest` green, `/security-review` clean.
 - [ ] **T-063** Usage, quality and cost dashboard  (Interface, 3d)
+  - Blocked: "Done when" is "dashboard live" with metrics manually checked against SQL counts — needs a manual session, not automatable this pass.
 - [ ] **T-070** Trap and extraction test pack (rephrasing, cross-project, code listing)  (Security, 3d)
+  - Gap: `eval/security_traps.yaml` has 7 traps; spec explicitly calls for extending to 20. The 7 existing all pass, but this task is not complete as specced — needs 13 more traps across the required categories.
 - [ ] **T-052** Variant comparison: rerank, hybrid, chunk sizes  (Evaluation, 2d)
 - [ ] **T-054** Benchmark managed option (Bedrock KB) on same corpus - deferred  (Evaluation, 3d)
 
