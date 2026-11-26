@@ -26,7 +26,8 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
 - [ ] **T-042** Stale and conflicting source handling  (Answering, 2d)
 
 ## Stage 1, week 4
-- [ ] **T-040** Grounded prompt, JSON output, server-side citation validation  (Answering, 3d)
+- [x] **T-040** Grounded prompt, JSON output, server-side citation validation  (Answering, 3d)
+  - Citations are now derived from validated inline `[n]`/`[n, m]` markers in the answer text (ids bounded to real sources), not the model's self-reported list; invalid markers are stripped, zero valid markers means not-found; uncited-URL guard re-checked against resolved text.
 - [ ] **T-041** Not-found logic (threshold plus sufficiency) and calibration  (Answering, 3d)
 - [x] **T-044** Prompt-injection defenses and injection suite v1  (Answering, 3d)
   - Retrieved chunks are redacted before rerank and answering and escaped in the prompt; answers containing an image or an uncited URL/link return not-found; 4 new injection docs + traps.

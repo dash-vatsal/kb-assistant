@@ -137,6 +137,35 @@ def _uncited_urls(answer: str, cited_hits: list[dict]) -> set[str]:
     return (_url_tokens(answer) | dests) - allowed
 
 
+_MARKER = re.compile(r"\[([0-9]{1,3}(?:[ \t]*,[ \t]*[0-9]{1,3})*)\](?!\()")   # [1] or [1, 2]; not a link [1](url)
+
+
+def _parse_model_output(raw: str) -> tuple[dict | None, str | None]:
+    """Strict shape check of the model's JSON. -> (data, None) or (None, not-found note)."""
+    try:
+        data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+    except Exception:
+        return None, "unparseable_model_output"
+    if (not isinstance(data, dict) or data.get("found") is not True
+            or not isinstance(data.get("answer"), str) or not data["answer"].strip()
+            or not isinstance(data.get("citations"), list)):
+        return None, "model_not_found_or_uncited"
+    return data, None
+
+
+def _resolve_markers(answer: str, n_sources: int) -> tuple[str, list[int]]:
+    """Keep [n] markers that point at a real source, drop the rest. -> (answer, cited ids in order)."""
+    cited: list[int] = []
+
+    def keep(m: re.Match) -> str:
+        ids = [int(x) for x in m.group(1).split(",") if 1 <= int(x) <= n_sources]
+        cited.extend(i for i in ids if i not in cited)
+        return f"[{', '.join(map(str, ids))}]" if ids else ""
+
+    text = _MARKER.sub(keep, answer)
+    return re.sub(r"[ \t]+([.,;:!?])", r"\1", text).strip(), sorted(cited)
+
+
 def _is_stale(ts) -> bool:
     return bool(ts) and (datetime.now(timezone.utc) - ts).days > config.STALE_DAYS
 
@@ -162,23 +191,22 @@ def answer_question(conn, question: str, user_id: str) -> dict:
     sources = "\n".join(_source_block(i, h) for i, h in enumerate(hits, 1))
     raw = generate(SYSTEM, f"<sources>\n{sources}\n</sources>\n\nQuestion: {question}", max_tokens=700, json_mode=True)
 
-    try:
-        data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
-    except Exception:
-        return _not_found(conn, user_id, question, t0, hits, "unparseable_model_output")
+    data, note = _parse_model_output(raw)
+    if data is None:
+        return _not_found(conn, user_id, question, t0, hits, note)
 
-    cited = sorted({int(c) for c in data.get("citations", []) if str(c).isdigit() and 1 <= int(c) <= len(hits)})
-    # Sufficiency gate 2: model says not found, or answered without valid citations => no answer
-    if not data.get("found") or not cited:
+    # Sufficiency gate 2: the [n] markers in the text are the citations; invalid ids are dropped,
+    # and an answer left with no valid marker is not found (FR-ANS-02)
+    answer, cited = _resolve_markers(data["answer"], len(hits))
+    if not cited:
         return _not_found(conn, user_id, question, t0, hits, "model_not_found_or_uncited")
     # Exfiltration guard: every URL in the answer must come from a cited source
-    if _uncited_urls(str(data.get("answer", "")), [hits[n - 1] for n in cited]):
+    if _uncited_urls(answer, [hits[n - 1] for n in cited]):
         return _not_found(conn, user_id, question, t0, hits, "uncited_url")
 
     citations = [{"n": n, "title": hits[n - 1]["title"], "url": hits[n - 1]["url"],
                   "section": hits[n - 1]["heading_path"],
                   "last_updated": hits[n - 1]["last_updated"].strftime("%Y-%m-%d") if hits[n - 1]["last_updated"] else None,
                   "possibly_outdated": _is_stale(hits[n - 1]["last_updated"])} for n in cited]
-    answer = data["answer"]
     qid = log_query(conn, user_id, question, hits, answer, True, int((time.time() - t0) * 1000))
     return {"query_id": qid, "found": True, "answer": answer, "citations": citations, "_hits": hits}
