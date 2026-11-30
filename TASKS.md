@@ -33,8 +33,8 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
 ## Stage 1, week 3
 - [ ] **T-015** Incremental sync: hash skip, deletions, safe-delete guard, scheduler  (Ingestion, 4d)
   - Blocked on T-001 approval; needs a real edit/delete/permission-change cycle against an approved space.
-- [ ] **T-016** Sync status, retries with backoff, failure alerts  (Ingestion, 2d)
-  - Blocked: needs a deliberate sync failure + `ALERT_WEBHOOK_URL` configured to verify alerting; not exercised this pass.
+- [x] **T-016** Sync status, retries with backoff, failure alerts  (Ingestion, 2d)
+  - Added retry-with-exponential-backoff around `sync_container` (`SYNC_RETRY_ATTEMPTS`/`SYNC_RETRY_BACKOFF_SECONDS` in `kb/config.py`); only marks the run `failed` and calls `alert()` once retries are exhausted. New `tests/test_sync.py`: failing connector marks failed + alerts, transient failure retries then succeeds (no alert), retries capped at the configured max. `make test` green, `/security-review` PASS (two low log-hygiene notes, one addressed; see commit).
 - [ ] **T-030** Vector and keyword search with rank fusion  (Retrieval, 3d)
   - Gap: no unit test for rank-fusion ordering exists yet, and only 3 of the required 10 queries are verified (via `test_security.py` positive controls). Needs a dedicated fusion-order unit test plus 7 more verified queries.
 - [x] **T-031** Reranker with safe fallback  (Retrieval, 2d)
@@ -64,11 +64,13 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
 - [x] **T-062** Audit logging and retention job  (Interface, 3d)
   - Added the spec's missing integration test (`tests/test_audit_integration.py`): one request creates one `query_log` row; `purge_logs` removes only rows past the retention cutoff (and their `feedback`), leaving recent rows intact. Extracted the retention SQL from `scripts/purge_logs.py` into a testable `kb.audit.purge_logs(conn, days)`. `make itest` green, `/security-review` clean.
 - [ ] **T-063** Usage, quality and cost dashboard  (Interface, 3d)
-  - Blocked: "Done when" is "dashboard live" with metrics manually checked against SQL counts — needs a manual session, not automatable this pass.
+  - Gap: `ui/pages/1_Dashboard.py` covers usage (queries/day, active users) and quality (not-found rate, thumbs-up rate, sync health) but has no cost metrics (token usage, $ spend) at all, despite the task title. Also still needs the manual "metrics match SQL counts" check once cost is added.
 - [ ] **T-070** Trap and extraction test pack (rephrasing, cross-project, code listing)  (Security, 3d)
   - Gap: `eval/security_traps.yaml` has 7 traps; spec explicitly calls for extending to 20. The 7 existing all pass, but this task is not complete as specced — needs 13 more traps across the required categories.
 - [ ] **T-052** Variant comparison: rerank, hybrid, chunk sizes  (Evaluation, 2d)
+  - Blocked on T-050; `scripts/compare_variants.py` is fully implemented (sweeps hybrid/rerank/chunk-size variants into a results table) but has no real golden set to run against yet.
 - [ ] **T-054** Benchmark managed option (Bedrock KB) on same corpus - deferred  (Evaluation, 3d)
+  - Deferred per spec: needs a company cloud account. `scripts/bedrock_kb_benchmark.py` is ready to run once a `KB_ID` and account are available.
 
 ## Stage 1, week 6
 - [ ] **T-090** Pilot A: onboarding note, 5-10 users, feedback collection  (Pilot, 3d)
