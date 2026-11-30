@@ -44,8 +44,14 @@ CREATE TABLE IF NOT EXISTS query_log (
   answer TEXT,
   found BOOLEAN,
   latency_ms INT,
+  prompt_tokens INT,
+  completion_tokens INT,
   failure_tag TEXT                   -- Day 28: missing_doc | retrieval | answer | permission
 );
+-- CREATE TABLE IF NOT EXISTS is a no-op on an already-existing table, so an existing dev DB
+-- needs these added explicitly (T-063).
+ALTER TABLE query_log ADD COLUMN IF NOT EXISTS prompt_tokens INT;
+ALTER TABLE query_log ADD COLUMN IF NOT EXISTS completion_tokens INT;
 
 CREATE TABLE IF NOT EXISTS feedback (
   id BIGSERIAL PRIMARY KEY,

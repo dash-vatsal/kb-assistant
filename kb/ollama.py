@@ -24,7 +24,7 @@ def embed(text: str) -> list[float]:
 
 
 def generate(system: str, user: str, role: str = "answer", max_tokens: int = 1024,
-             temperature: float = 0.0, json_mode: bool = False) -> str:
+             temperature: float = 0.0, json_mode: bool = False, usage_out: dict | None = None) -> str:
     model = config.OLLAMA_RERANK_MODEL if role == "rerank" else config.OLLAMA_CHAT_MODEL
     payload = {
         "model": model, "stream": False,
@@ -33,4 +33,8 @@ def generate(system: str, user: str, role: str = "answer", max_tokens: int = 102
     }
     if json_mode:
         payload["format"] = "json"
-    return _post("/api/chat", payload)["message"]["content"]
+    data = _post("/api/chat", payload)
+    if usage_out is not None and "prompt_eval_count" in data and "eval_count" in data:
+        usage_out["prompt_tokens"] = data["prompt_eval_count"]
+        usage_out["completion_tokens"] = data["eval_count"]
+    return data["message"]["content"]

@@ -1,9 +1,11 @@
-def log_query(conn, user_id, question, hits, answer, found, latency_ms) -> int:
+def log_query(conn, user_id, question, hits, answer, found, latency_ms,
+             prompt_tokens=None, completion_tokens=None) -> int:
     row = conn.execute("""
-        INSERT INTO query_log (user_id, question, returned_chunk_ids, returned_doc_ids, answer, found, latency_ms)
-        VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+        INSERT INTO query_log (user_id, question, returned_chunk_ids, returned_doc_ids, answer, found,
+                               latency_ms, prompt_tokens, completion_tokens)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
         (user_id, question, [h["chunk_id"] for h in hits], sorted({h["doc_id"] for h in hits}),
-         answer, found, latency_ms)).fetchone()
+         answer, found, latency_ms, prompt_tokens, completion_tokens)).fetchone()
     return row[0]
 
 

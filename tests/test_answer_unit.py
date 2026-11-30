@@ -127,3 +127,49 @@ def test_prompt_requires_inline_citations():
 def test_old_source_flagged(wire):
     wire["hits"] = [_hit(1, ts=datetime(2020, 1, 1, tzinfo=timezone.utc))]
     assert A.answer_question(None, "q", "u")["citations"][0]["possibly_outdated"]
+
+
+def _generate_with_usage(wire, prompt_tokens, completion_tokens):
+    def fake_generate(system, user, usage_out=None, **kw):
+        if usage_out is not None:
+            usage_out["prompt_tokens"] = prompt_tokens
+            usage_out["completion_tokens"] = completion_tokens
+        return wire["model"]
+    return fake_generate
+
+
+def test_logs_real_token_usage_on_answer(wire, monkeypatch):
+    monkeypatch.setattr(A, "generate", _generate_with_usage(wire, 100, 50))
+    calls = []
+    monkeypatch.setattr(A, "log_query", lambda *a, **k: calls.append(k) or 1)
+
+    r = A.answer_question(None, "q", "u")
+
+    assert r["found"]
+    assert calls[-1].get("prompt_tokens") == 100
+    assert calls[-1].get("completion_tokens") == 50
+
+
+def test_rejected_answer_still_logs_tokens_spent(wire, monkeypatch):
+    wire["model"] = json.dumps({"found": True, "answer": "Yes [9]", "citations": [9]})
+    monkeypatch.setattr(A, "generate", _generate_with_usage(wire, 10, 5))
+    calls = []
+    monkeypatch.setattr(A, "log_query", lambda *a, **k: calls.append(k) or 1)
+
+    r = A.answer_question(None, "q", "u")
+
+    assert not r["found"]
+    assert calls[-1].get("prompt_tokens") == 10
+    assert calls[-1].get("completion_tokens") == 5
+
+
+def test_similarity_gate_logs_no_tokens(wire, monkeypatch):
+    """No model call is made below the similarity threshold, so no tokens were spent."""
+    wire["hits"] = [_hit(1, sim=0.05)]
+    calls = []
+    monkeypatch.setattr(A, "log_query", lambda *a, **k: calls.append(k) or 1)
+
+    A.answer_question(None, "q", "u")
+
+    assert calls[-1].get("prompt_tokens") is None
+    assert calls[-1].get("completion_tokens") is None

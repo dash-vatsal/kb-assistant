@@ -41,3 +41,36 @@ def test_provider_switch(monkeypatch):
     monkeypatch.setattr(config, "LLM_PROVIDER", "nope")
     with pytest.raises(ValueError):
         llm.embed("x")
+
+
+def test_generate_populates_usage_out(monkeypatch):
+    monkeypatch.setattr(ollama.requests, "post", lambda *a, **k: _Resp(
+        {"message": {"content": "hi"}, "prompt_eval_count": 50, "eval_count": 20}))
+    usage = {}
+    assert ollama.generate("s", "u", usage_out=usage) == "hi"
+    assert usage == {"prompt_tokens": 50, "completion_tokens": 20}
+
+
+def test_generate_usage_out_untouched_when_counts_missing(monkeypatch):
+    monkeypatch.setattr(ollama.requests, "post", lambda *a, **k: _Resp({"message": {"content": "hi"}}))
+    usage = {}
+    ollama.generate("s", "u", usage_out=usage)
+    assert usage == {}
+
+
+def test_llm_generate_threads_usage_out_to_provider(monkeypatch):
+    seen = {}
+
+    def fake_generate(system, user, role="answer", max_tokens=1024, temperature=0.0,
+                       json_mode=False, usage_out=None):
+        seen["usage_out_passed"] = usage_out is not None
+        if usage_out is not None:
+            usage_out["prompt_tokens"] = 1
+            usage_out["completion_tokens"] = 2
+        return "ok"
+
+    monkeypatch.setattr(ollama, "generate", fake_generate)
+    usage = {}
+    assert llm.generate("s", "u", usage_out=usage) == "ok"
+    assert seen["usage_out_passed"] is True
+    assert usage == {"prompt_tokens": 1, "completion_tokens": 2}

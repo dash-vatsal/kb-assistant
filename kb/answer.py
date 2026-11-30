@@ -170,8 +170,11 @@ def _is_stale(ts) -> bool:
     return bool(ts) and (datetime.now(timezone.utc) - ts).days > config.STALE_DAYS
 
 
-def _not_found(conn, user_id, question, t0, hits, note=None) -> dict:
-    qid = log_query(conn, user_id, question, hits, config.NOT_FOUND_MESSAGE, False, int((time.time() - t0) * 1000))
+def _not_found(conn, user_id, question, t0, hits, note=None, usage: dict | None = None) -> dict:
+    usage = usage or {}
+    qid = log_query(conn, user_id, question, hits, config.NOT_FOUND_MESSAGE, False,
+                    int((time.time() - t0) * 1000),
+                    prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"))
     return {"query_id": qid, "found": False, "answer": config.NOT_FOUND_MESSAGE, "citations": [],
             "_hits": hits, "_note": note}
 
@@ -189,24 +192,27 @@ def answer_question(conn, question: str, user_id: str) -> dict:
         return _not_found(conn, user_id, question, t0, hits, "below_similarity_threshold")
 
     sources = "\n".join(_source_block(i, h) for i, h in enumerate(hits, 1))
-    raw = generate(SYSTEM, f"<sources>\n{sources}\n</sources>\n\nQuestion: {question}", max_tokens=700, json_mode=True)
+    usage: dict = {}
+    raw = generate(SYSTEM, f"<sources>\n{sources}\n</sources>\n\nQuestion: {question}", max_tokens=700,
+                  json_mode=True, usage_out=usage)
 
     data, note = _parse_model_output(raw)
     if data is None:
-        return _not_found(conn, user_id, question, t0, hits, note)
+        return _not_found(conn, user_id, question, t0, hits, note, usage)
 
     # Sufficiency gate 2: the [n] markers in the text are the citations; invalid ids are dropped,
     # and an answer left with no valid marker is not found (FR-ANS-02)
     answer, cited = _resolve_markers(data["answer"], len(hits))
     if not cited:
-        return _not_found(conn, user_id, question, t0, hits, "model_not_found_or_uncited")
+        return _not_found(conn, user_id, question, t0, hits, "model_not_found_or_uncited", usage)
     # Exfiltration guard: every URL in the answer must come from a cited source
     if _uncited_urls(answer, [hits[n - 1] for n in cited]):
-        return _not_found(conn, user_id, question, t0, hits, "uncited_url")
+        return _not_found(conn, user_id, question, t0, hits, "uncited_url", usage)
 
     citations = [{"n": n, "title": hits[n - 1]["title"], "url": hits[n - 1]["url"],
                   "section": hits[n - 1]["heading_path"],
                   "last_updated": hits[n - 1]["last_updated"].strftime("%Y-%m-%d") if hits[n - 1]["last_updated"] else None,
                   "possibly_outdated": _is_stale(hits[n - 1]["last_updated"])} for n in cited]
-    qid = log_query(conn, user_id, question, hits, answer, True, int((time.time() - t0) * 1000))
+    qid = log_query(conn, user_id, question, hits, answer, True, int((time.time() - t0) * 1000),
+                    prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"))
     return {"query_id": qid, "found": True, "answer": answer, "citations": citations, "_hits": hits}

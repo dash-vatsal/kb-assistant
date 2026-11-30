@@ -35,10 +35,13 @@ def embed(text: str) -> list[float]:
 
 
 def generate(system: str, user: str, model_id: str | None = None,
-             max_tokens: int = 1024, temperature: float = 0.0) -> str:
+             max_tokens: int = 1024, temperature: float = 0.0, usage_out: dict | None = None) -> str:
     r = _retry(lambda: client().converse(
         modelId=model_id or config.ANSWER_MODEL_ID,
         system=[{"text": system}],
         messages=[{"role": "user", "content": [{"text": user}]}],
         inferenceConfig={"maxTokens": max_tokens, "temperature": temperature}))
+    if usage_out is not None and "usage" in r:
+        usage_out["prompt_tokens"] = r["usage"]["inputTokens"]
+        usage_out["completion_tokens"] = r["usage"]["outputTokens"]
     return r["output"]["message"]["content"][0]["text"]
