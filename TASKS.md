@@ -57,8 +57,8 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
   - Blocked on T-050; tuning needs a real golden set to measure against.
 
 ## Stage 1, week 5
-- [ ] **T-060** Backend API: ask, feedback, history; validation; rate limits  (Interface, 4d)
-  - Gap: `/ask` and `/feedback` are implemented and tested (`tests/test_api.py`), but there is no `/history` endpoint in `kb/api.py` at all, despite the task title. Needs its own plan/tests/implementation pass, not just verification.
+- [x] **T-060** Backend API: ask, feedback, history; validation; rate limits  (Interface, 4d)
+  - Added `GET /history`: scoped to the `X-User-Id` header (never a client-suppliable user param), `query_log` left-joined to latest `feedback` rating, internal `returned_chunk_ids`/`returned_doc_ids` excluded, `limit` validated 1-100. 5 new tests in `tests/test_api.py` (bad key, unknown user, limit bounds, response shape, user-scoping). `make test` green (132 passed), `/security-review` PASS. Noted but out of scope: `/feedback` doesn't check `query_id` ownership against the caller — pre-existing, worth a follow-up task.
 - [ ] **T-061** Web app: ask, answer, citations, feedback, history  (Interface, 6d)
   - Blocked: "Done when" is "users complete tasks unaided" — needs a manual UX session, not automatable this pass.
 - [x] **T-062** Audit logging and retention job  (Interface, 3d)

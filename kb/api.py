@@ -51,6 +51,26 @@ def ask(req: AskReq, x_api_key: str = Header(...), x_user_id: str = Header(...))
     return {k: v for k, v in res.items() if not k.startswith("_")}
 
 
+@app.get("/history")
+def history(limit: int = 20, x_api_key: str = Header(...), x_user_id: str = Header(...)):
+    _auth(x_api_key)
+    if not 1 <= limit <= 100:
+        raise HTTPException(422, "limit must be between 1 and 100")
+    with connect() as conn:
+        if not conn.execute("SELECT 1 FROM users WHERE user_id=%s", (x_user_id,)).fetchone():
+            raise HTTPException(403, "unknown user")
+        rows = conn.execute("""
+            SELECT q.id, q.ts, q.question, q.answer, q.found,
+                   (SELECT rating FROM feedback f WHERE f.query_id = q.id ORDER BY f.ts DESC LIMIT 1) AS rating
+            FROM query_log q
+            WHERE q.user_id = %s
+            ORDER BY q.ts DESC
+            LIMIT %s
+        """, (x_user_id, limit)).fetchall()
+    return [{"query_id": r[0], "ts": r[1], "question": r[2], "answer": r[3], "found": r[4], "rating": r[5]}
+            for r in rows]
+
+
 @app.post("/feedback")
 def feedback(req: FeedbackReq, x_api_key: str = Header(...)):
     _auth(x_api_key)
