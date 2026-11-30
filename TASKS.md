@@ -35,8 +35,8 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
   - Blocked on T-001 approval; needs a real edit/delete/permission-change cycle against an approved space.
 - [x] **T-016** Sync status, retries with backoff, failure alerts  (Ingestion, 2d)
   - Added retry-with-exponential-backoff around `sync_container` (`SYNC_RETRY_ATTEMPTS`/`SYNC_RETRY_BACKOFF_SECONDS` in `kb/config.py`); only marks the run `failed` and calls `alert()` once retries are exhausted. New `tests/test_sync.py`: failing connector marks failed + alerts, transient failure retries then succeeds (no alert), retries capped at the configured max. `make test` green, `/security-review` PASS (two low log-hygiene notes, one addressed; see commit).
-- [ ] **T-030** Vector and keyword search with rank fusion  (Retrieval, 3d)
-  - Gap: no unit test for rank-fusion ordering exists yet, and only 3 of the required 10 queries are verified (via `test_security.py` positive controls). Needs a dedicated fusion-order unit test plus 7 more verified queries.
+- [x] **T-030** Vector and keyword search with rank fusion  (Retrieval, 3d)
+  - Added `tests/test_retrieval_unit.py` (pure, no DB): RRF fusion genuinely combines both rankings (vector `[10,20,30]` + keyword `[20,30,10]` → `[20,10,30]`, not just one signal), default-deny short-circuit never touches `conn`, `USE_HYBRID=False` falls back to vector-only. Added `tests/test_retrieval_integration.py`: 10 real queries against the synthetic seed corpus, all 10/10 return the expected page in top `TOP_K_FINAL` hits (ran against a local `db`+`ollama` stack). `make test` green (144 passed), `/security-review` PASS, test-only diff (no production code changed).
 - [x] **T-031** Reranker with safe fallback  (Retrieval, 2d)
   - Added the spec's missing unit tests (`tests/test_rerank_unit.py`): bad/non-JSON model output falls back to fused order, `top_n` respected on both paths, single-hit short-circuit never calls the model. `make test` green, `/security-review` clean.
 - [x] **T-042** Stale and conflicting source handling  (Answering, 2d)
