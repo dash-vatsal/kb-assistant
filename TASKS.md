@@ -5,8 +5,8 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
 ## Stage 1, week 1
 - [ ] **T-001** Write scope; pick pilot group; get data-owner and security approval  (Foundations, 2d)
   - Blocked: human task. Needs a signed scope doc (`docs/scope_template.md`); gates connecting any real Confluence/Jira data.
-- [ ] **T-003** Local model setup: Ollama running, models pulled, smoke test passes  (Foundations, 1d)
-  - Blocked: not verified this pass (infra/manual `make check` smoke test, not code).
+- [x] **T-003** Local model setup: Ollama running, models pulled, smoke test passes  (Foundations, 1d)
+  - Verified: `docker compose up -d` (db + ollama), pulled `bge-m3` (1.2GB) and `qwen2.5:7b-instruct` (4.7GB), ran `make check`. Output: embed ok (1024 dims, 22.7s), generate ok (165.3s, valid JSON), "Model layer is ready." Generation latency is CPU-bound and slow; acceptable for local dev, worth revisiting for pilot (T-090) if it affects UX.
 - [ ] **T-004** Repo, branching, CI (lint, unit tests), dev/stage/prod environments  (Foundations, 3d)
   - Blocked: no CI config found in the repo (no `.github/workflows/`); human/infra task.
 - [ ] **T-006** Decide log retention, data classification and who can read logs  (Foundations, 1d)
