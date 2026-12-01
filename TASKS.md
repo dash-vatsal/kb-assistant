@@ -7,8 +7,8 @@ Tick a task only after `/finish-task`. Stage 1 order follows docs/STAGE1_EXECUTI
   - Blocked: human task. Needs a signed scope doc (`docs/scope_template.md`); gates connecting any real Confluence/Jira data.
 - [x] **T-003** Local model setup: Ollama running, models pulled, smoke test passes  (Foundations, 1d)
   - Verified: `docker compose up -d` (db + ollama), pulled `bge-m3` (1.2GB) and `qwen2.5:7b-instruct` (4.7GB), ran `make check`. Output: embed ok (1024 dims, 22.7s), generate ok (165.3s, valid JSON), "Model layer is ready." Generation latency is CPU-bound and slow; acceptable for local dev, worth revisiting for pilot (T-090) if it affects UX.
-- [ ] **T-004** Repo, branching, CI (lint, unit tests), dev/stage/prod environments  (Foundations, 3d)
-  - Corrected: `.github/workflows/ci.yml` already exists (ruff syntax check + `pytest -m "not integration"`) and spec's "Done when" is narrowly "pipeline green on a sample PR". Real gap: local `main` is 13 commits ahead of `origin/main` (nothing pushed since T-044), so CI has never actually run on GitHub; also `origin/HEAD` points at `master` (near-empty, 1 commit) while all real work is on `main` — a default-branch mismatch. Needs a human decision on hosting/branch (per spec) before pushing.
+- [x] **T-004** Repo, branching, CI (lint, unit tests), dev/stage/prod environments  (Foundations, 3d)
+  - Pushed local `main` (was 14 commits ahead) to `origin/main`; GitHub Actions `ci` workflow ran for real and went green (ruff + `pytest -q -m "not integration"` both passed, run 46653122520). Spec's narrow "Done when" (pipeline green) is met. Still open, not blocking: `origin/HEAD` points at `master` (near-empty, 1 commit) while all real work is on `main` — recommend switching the GitHub default branch to `main`; dev/stage/prod environments beyond local docker-compose are out of scope for stage 1 per T-005 deferral.
 - [ ] **T-006** Decide log retention, data classification and who can read logs  (Foundations, 1d)
   - Blocked: human decision (retention days, who can read `query_log`), not yet documented.
 - [x] **T-012** Access map and default-deny guard in ingestion  (Ingestion, 2d)
